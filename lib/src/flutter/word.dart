@@ -1,3 +1,7 @@
+// ARCHITECTURE BOUNDARY: General word widget and render object.
+// Must remain USFM-agnostic. Never add USFM flags (like isAdded or isWordsOfJesus)
+// or import src/usfm/ here. Sub-word rich styling belongs in [spans].
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
@@ -9,6 +13,11 @@ class WordWidget extends LeafRenderObjectWidget {
   final String text;
   final int id;
   final TextStyle style;
+  /// Optional styled sub-runs for mixed formatting within a single word.
+  ///
+  /// When provided, [RenderWord] paints these spans instead of a single uniform
+  /// [text] span, while [text] remains the plain un-styled string for selection
+  /// and inspection.
   final List<TextSpan>? spans;
   final VoidCallback? onTap;
 

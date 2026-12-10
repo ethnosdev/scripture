@@ -1,5 +1,5 @@
 import 'package:flutter/widgets.dart';
-import 'package:scripture/scripture_core.dart'; // for ParagraphFormat
+import '../core/paragraph_format.dart';
 
 class UsfmParagraphStyle {
   final TextStyle textStyle;

@@ -1,3 +1,14 @@
+## 0.18.0 - 2026-12-10
+
+- **Breaking:** Separate general and USFM layers across four barrel exports:
+  - `package:scripture/scripture_core.dart` — Pure Dart, USFM-free core models (`Word`, `VerseNumber`, `Footnote`, `ParagraphElement`, `PassageElement`) and punctuation helpers.
+  - `package:scripture/scripture.dart` — Flutter general text layout & selection engine (USFM-free; re-exports `scripture_core.dart`).
+  - `package:scripture/usfm_core.dart` — Pure Dart USFM layer (`ParagraphFormat`, `UsfmLine`, `UsfmWord`, `UsfmWordSegment`, `UsfmParagraph`, `UsfmPassage`, `UsfmParser`; re-exports `scripture_core.dart`).
+  - `package:scripture/usfm.dart` — Flutter USFM widgets and styling (`UsfmWidget`, `UsfmParagraphStyle`, `ScriptureLogic`; re-exports `usfm_core.dart`).
+- Move `ParagraphFormat`, `UsfmParagraph`, `UsfmPassage`, `UsfmLine`, and `UsfmParser` into `lib/src/usfm/core/` (`usfm_core.dart`), and Flutter USFM integration into `lib/src/usfm/flutter/` (`usfm.dart`).
+- Replace `Word.isAdded` / `Word.segments` / `WordSegment` on core `Word` with `UsfmWord` / `UsfmWordSegment` in `usfm_core.dart`.
+- Thread inline `\wj` / `\add` marker state across consecutive biblical lines (while isolating headings) and store flags directly on `UsfmWord` / `UsfmWordSegment` so `verse == 0` / `id == -1` lines style accurately without ID collisions.
+
 ## 0.17.0 - 2026-12-09
 
 - Support USFM `\add ... \add*` translator-added words with `Word.isAdded` and `WordSegment` sub-word runs (preserving `BBCCCVVVWWW` word IDs, punctuation spacing, and selection text).

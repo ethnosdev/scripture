@@ -1,5 +1,8 @@
-import 'package:scripture/scripture.dart';
-import 'package:scripture/scripture_core.dart';
+import '../../core/models.dart';
+import '../../flutter/selection_controller.dart';
+import '../core/paragraph_format.dart';
+import '../core/usfm_line.dart';
+import '../core/usfm_parser.dart';
 
 /// Helper logic for manipulating selections based on content.
 class ScriptureLogic {

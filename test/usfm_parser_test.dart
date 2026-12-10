@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scripture/scripture.dart';
-import 'package:scripture/scripture_core.dart';
+import 'package:scripture/usfm.dart';
 
 void main() {
   group('UsfmParser Footnote Extraction', () {
@@ -117,7 +117,8 @@ void main() {
         format: ParagraphFormat.p,
       );
 
-      final words = UsfmParser.getWords(line, 0).whereType<Word>().toList();
+      final words =
+          UsfmParser.getWords(line, 0).whereType<UsfmWord>().toList();
       expect(words.map((w) => w.text).toList(), equals(['And', 'it', 'was', 'good.']));
       expect(words[0].isAdded, isFalse);
       expect(words[0].segments, isNull);
@@ -145,9 +146,9 @@ void main() {
       );
 
       final taggedWords =
-          UsfmParser.getWords(taggedLine, 0).whereType<Word>().toList();
+          UsfmParser.getWords(taggedLine, 0).whereType<UsfmWord>().toList();
       final untaggedWords =
-          UsfmParser.getWords(untaggedLine, 0).whereType<Word>().toList();
+          UsfmParser.getWords(untaggedLine, 0).whereType<UsfmWord>().toList();
 
       expect(taggedWords.length, equals(untaggedWords.length));
       for (int i = 0; i < taggedWords.length; i++) {
@@ -160,8 +161,8 @@ void main() {
       expect(
         taggedWords[0].segments,
         equals(const [
-          WordSegment(text: 'Noah', isAdded: true),
-          WordSegment(text: '.', isAdded: false),
+          UsfmWordSegment(text: 'Noah', isAdded: true),
+          UsfmWordSegment(text: '.', isAdded: false),
         ]),
       );
 
@@ -169,8 +170,8 @@ void main() {
       expect(
         taggedWords[3].segments,
         equals(const [
-          WordSegment(text: 'enemies', isAdded: true),
-          WordSegment(text: ',', isAdded: false),
+          UsfmWordSegment(text: 'enemies', isAdded: true),
+          UsfmWordSegment(text: ',', isAdded: false),
         ]),
       );
     });
@@ -182,11 +183,11 @@ void main() {
       final taggedWords = UsfmParser.getWords(
         UsfmLine(bookChapterVerse: 1001001, text: tagged, format: ParagraphFormat.p),
         0,
-      ).whereType<Word>().toList();
+      ).whereType<UsfmWord>().toList();
       final untaggedWords = UsfmParser.getWords(
         UsfmLine(bookChapterVerse: 1001001, text: untagged, format: ParagraphFormat.p),
         0,
-      ).whereType<Word>().toList();
+      ).whereType<UsfmWord>().toList();
 
       expect(taggedWords.length, equals(untaggedWords.length));
       for (int i = 0; i < taggedWords.length; i++) {
@@ -198,8 +199,8 @@ void main() {
       expect(
         taggedWords[0].segments,
         equals(const [
-          WordSegment(text: '“', isAdded: false),
-          WordSegment(text: 'Is', isAdded: true),
+          UsfmWordSegment(text: '“', isAdded: false),
+          UsfmWordSegment(text: 'Is', isAdded: true),
         ]),
       );
 
@@ -207,8 +208,8 @@ void main() {
       expect(
         taggedWords[2].segments,
         equals(const [
-          WordSegment(text: '(', isAdded: false),
-          WordSegment(text: 'I,', isAdded: true),
+          UsfmWordSegment(text: '(', isAdded: false),
+          UsfmWordSegment(text: 'I,', isAdded: true),
         ]),
       );
 
@@ -227,15 +228,16 @@ void main() {
         format: ParagraphFormat.p,
       );
 
-      final words = UsfmParser.getWords(line, 0).whereType<Word>().toList();
+      final words =
+          UsfmParser.getWords(line, 0).whereType<UsfmWord>().toList();
       expect(words.length, equals(1));
       expect(words.first.text, equals('forty-two'));
       expect(words.first.isAdded, isFalse);
       expect(
         words.first.segments,
         equals(const [
-          WordSegment(text: 'forty-', isAdded: true),
-          WordSegment(text: 'two', isAdded: false),
+          UsfmWordSegment(text: 'forty-', isAdded: true),
+          UsfmWordSegment(text: 'two', isAdded: false),
         ]),
       );
     });
@@ -252,7 +254,7 @@ void main() {
         line,
         0,
         wordsOfJesusIds: wjIds,
-      ).whereType<Word>().toList();
+      ).whereType<UsfmWord>().toList();
 
       expect(words.map((w) => w.text).toList(), equals([
         'Neither',
@@ -267,7 +269,174 @@ void main() {
         expect(wjIds.contains(word.id), isTrue);
       }
       expect(words[2].isAdded, isTrue);
+      expect(words[2].isWordsOfJesus, isTrue);
       expect(words[2].segments, isNull);
+      expect(
+        words[5].segments,
+        equals(const [
+          UsfmWordSegment(text: 'lamp', isAdded: false, isWordsOfJesus: true),
+          UsfmWordSegment(text: ').', isAdded: false, isWordsOfJesus: false),
+        ]),
+      );
+    });
+
+    test(r'Skips standalone tags next to spaces and preserves BBCCCVVVWWW IDs', () {
+      const tagged = r'\add  word \add* \add\f + \ft \add inner\add* note\f*\add* next';
+      const untagged = r'word \f + \ft inner note\f* next';
+
+      final taggedElements = UsfmParser.getWords(
+        UsfmLine(bookChapterVerse: 1001005, text: tagged, format: ParagraphFormat.p),
+        0,
+      );
+      final untaggedElements = UsfmParser.getWords(
+        UsfmLine(bookChapterVerse: 1001005, text: untagged, format: ParagraphFormat.p),
+        0,
+      );
+
+      final taggedWords = taggedElements.whereType<UsfmWord>().toList();
+      final untaggedWords = untaggedElements.whereType<UsfmWord>().toList();
+
+      expect(taggedWords.map((w) => w.text).toList(), equals(['word', 'next']));
+      expect(taggedWords.length, equals(untaggedWords.length));
+      for (int i = 0; i < taggedWords.length; i++) {
+        expect(taggedWords[i].id, equals(untaggedWords[i].id));
+      }
+      expect(taggedWords[0].isAdded, isTrue);
+      expect(taggedWords[1].isAdded, isFalse);
+
+      final footnote = taggedElements.whereType<Footnote>().single;
+      expect(footnote.text, equals('inner note'));
+    });
+
+    test(r'Parses localized British spelling inside \add identically', () {
+      final gbWords = UsfmParser.getWords(
+        UsfmLine(
+          bookChapterVerse: 42001030,
+          text: r'You have found \add favour\add* with God.',
+          format: ParagraphFormat.p,
+        ),
+        0,
+      ).whereType<UsfmWord>().toList();
+
+      final usWords = UsfmParser.getWords(
+        UsfmLine(
+          bookChapterVerse: 42001030,
+          text: r'You have found \add favor\add* with God.',
+          format: ParagraphFormat.p,
+        ),
+        0,
+      ).whereType<UsfmWord>().toList();
+
+      expect(gbWords.map((w) => w.id).toList(), equals(usWords.map((w) => w.id).toList()));
+      expect(gbWords[3].text, equals('favour'));
+      expect(gbWords[3].isAdded, isTrue);
+    });
+
+    test(r'Preserves \wj and \add on verse == 0 (id == -1) lines', () {
+      final line = UsfmLine(
+        bookChapterVerse: 40005000,
+        text: r'\wj Spoken \add here\add*\wj* outside',
+        format: ParagraphFormat.p,
+      );
+
+      final wjIds = <int>{};
+      final words = UsfmParser.getWords(
+        line,
+        0,
+        wordsOfJesusIds: wjIds,
+      ).whereType<UsfmWord>().toList();
+
+      expect(wjIds, isEmpty);
+      expect(words.every((w) => w.id == -1), isTrue);
+      expect(words[0].isWordsOfJesus, isTrue);
+      expect(words[0].isAdded, isFalse);
+      expect(words[1].isWordsOfJesus, isTrue);
+      expect(words[1].isAdded, isTrue);
+      expect(words[2].isWordsOfJesus, isFalse);
+      expect(words[2].isAdded, isFalse);
+    });
+
+    test(r'Threads \wj and \add across consecutive biblical lines including \b, isolating headings', () {
+      final lines = [
+        UsfmLine(
+          bookChapterVerse: 40005003,
+          text: r'\wj Blessed \add are',
+          format: ParagraphFormat.q1,
+        ),
+        UsfmLine(
+          bookChapterVerse: 40005003,
+          text: '',
+          format: ParagraphFormat.b,
+        ),
+        UsfmLine(
+          bookChapterVerse: 40005003,
+          text: r'the\add* poor\wj*',
+          format: ParagraphFormat.q2,
+        ),
+        UsfmLine(
+          bookChapterVerse: 40005004,
+          text: r'\wj Still open',
+          format: ParagraphFormat.q1,
+        ),
+        UsfmLine(
+          bookChapterVerse: 40005004,
+          text: 'Heading Between',
+          format: ParagraphFormat.s1,
+        ),
+        UsfmLine(
+          bookChapterVerse: 40005004,
+          text: r'continues\wj*',
+          format: ParagraphFormat.q2,
+        ),
+      ];
+
+      final passage = UsfmParser.parse(lines);
+
+      final q1Words = passage.paragraphs[0].content.whereType<UsfmWord>().toList();
+      expect(q1Words[0].isWordsOfJesus, isTrue);
+      expect(q1Words[0].isAdded, isFalse);
+      expect(q1Words[1].isWordsOfJesus, isTrue);
+      expect(q1Words[1].isAdded, isTrue);
+
+      // Paragraph 1 is \b
+      expect(passage.paragraphs[1].format, equals(ParagraphFormat.b));
+
+      // Paragraph 2 is q2 continuing both \wj and \add across \b
+      final q2Words = passage.paragraphs[2].content.whereType<UsfmWord>().toList();
+      expect(q2Words[0].text, equals('the'));
+      expect(q2Words[0].isWordsOfJesus, isTrue);
+      expect(q2Words[0].isAdded, isTrue);
+      expect(q2Words[1].text, equals('poor'));
+      expect(q2Words[1].isWordsOfJesus, isTrue);
+      expect(q2Words[1].isAdded, isFalse);
+
+      // Heading s1 does NOT inherit open \wj
+      final s1Words = passage.paragraphs[4].content.whereType<UsfmWord>().toList();
+      expect(s1Words.every((w) => !w.isWordsOfJesus && !w.isAdded), isTrue);
+
+      // Following q2 still inherits biblical \wj until \wj*
+      final finalQ2Words = passage.paragraphs[5].content.whereType<UsfmWord>().toList();
+      expect(finalQ2Words.single.isWordsOfJesus, isTrue);
+    });
+
+    test(r'Handles trimmed playlist slice starting mid-\wj / mid-\add cleanly', () {
+      final trimmedLines = [
+        UsfmLine(
+          bookChapterVerse: 40005000,
+          text: r'continued \add added\add* text\wj* after',
+          format: ParagraphFormat.p,
+        ),
+      ];
+
+      final passage = UsfmParser.parse(trimmedLines);
+      final words = passage.paragraphs.single.content.whereType<UsfmWord>().toList();
+      expect(
+        words.map((w) => w.text).toList(),
+        equals(['continued', 'added', 'text', 'after']),
+      );
+      expect(words.every((w) => w.id == -1), isTrue);
+      expect(words[1].isAdded, isTrue);
+      expect(words[2].isAdded, isFalse);
     });
   });
 }

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scripture/scripture.dart';
-import 'package:scripture/scripture_core.dart';
+import 'package:scripture/usfm.dart';
 
 void main() {
   group('UsfmParser Words of Jesus (wj) Tokenization', () {
@@ -217,5 +217,259 @@ void main() {
         expect(w.style.color, equals(normalBlack));
       }
     });
+
+    testWidgets(
+      r'Composes \wj and \add styles with wordsOfJesusStyle on and off, collapsing uniform spans',
+      (tester) async {
+        const wjRed = Color(0xFFB71C1C);
+        const normalBlack = Color(0xFF000000);
+        final lines = [
+          UsfmLine(
+            bookChapterVerse: 40005015,
+            text: r'\wj Neither \add do\add* \add forty-\add*two lamp\wj*).',
+            format: ParagraphFormat.p,
+          ),
+        ];
+
+        // 1. With wordsOfJesusStyle provided (red + italic for \add, red + upright for \wj)
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UsfmWidget(
+                verseLines: lines,
+                selectionController: ScriptureSelectionController(),
+                styleBuilder: (format) {
+                  return UsfmParagraphStyle.usfmDefaults(
+                    format: format,
+                    baseStyle: const TextStyle(color: normalBlack, fontSize: 16),
+                    wordsOfJesusStyle: const TextStyle(color: wjRed, fontSize: 16),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        var wordWidgets =
+            tester.widgetList<WordWidget>(find.byType(WordWidget)).toList();
+        expect(wordWidgets.map((w) => w.text).toList(), [
+          'Neither',
+          'do',
+          'forty-two',
+          'lamp).',
+        ]);
+
+        // "Neither" -> wjRed, upright
+        expect(wordWidgets[0].style.color, equals(wjRed));
+        expect(wordWidgets[0].style.fontStyle, isNot(FontStyle.italic));
+        expect(wordWidgets[0].spans, isNull);
+
+        // "do" -> wjRed + italic
+        expect(wordWidgets[1].style.color, equals(wjRed));
+        expect(wordWidgets[1].style.fontStyle, equals(FontStyle.italic));
+        expect(wordWidgets[1].spans, isNull);
+
+        // "forty-two" -> mixed spans: 'forty-' red+italic, 'two' red+upright
+        expect(wordWidgets[2].spans, isNotNull);
+        expect(wordWidgets[2].spans![0].text, equals('forty-'));
+        expect(wordWidgets[2].spans![0].style?.color, equals(wjRed));
+        expect(wordWidgets[2].spans![0].style?.fontStyle, equals(FontStyle.italic));
+        expect(wordWidgets[2].spans![1].text, equals('two'));
+        expect(wordWidgets[2].spans![1].style?.color, equals(wjRed));
+        expect(wordWidgets[2].spans![1].style?.fontStyle, isNot(FontStyle.italic));
+
+        // "lamp)." -> mixed spans: 'lamp' wjRed, ').' normalBlack
+        expect(wordWidgets[3].spans, isNotNull);
+        expect(wordWidgets[3].spans![0].text, equals('lamp'));
+        expect(wordWidgets[3].spans![0].style?.color, equals(wjRed));
+        expect(wordWidgets[3].spans![1].text, equals(').'));
+        expect(wordWidgets[3].spans![1].style?.color, equals(normalBlack));
+
+        // 2. With wordsOfJesusStyle == null: \add still italic with normalBlack,
+        // and "lamp)." collapses to a single uniform WordWidget (spans == null)!
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UsfmWidget(
+                verseLines: lines,
+                selectionController: ScriptureSelectionController(),
+                styleBuilder: (format) {
+                  return UsfmParagraphStyle.usfmDefaults(
+                    format: format,
+                    baseStyle: const TextStyle(color: normalBlack, fontSize: 16),
+                    wordsOfJesusStyle: null,
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        wordWidgets =
+            tester.widgetList<WordWidget>(find.byType(WordWidget)).toList();
+        expect(wordWidgets[0].style.color, equals(normalBlack));
+        expect(wordWidgets[0].style.fontStyle, isNot(FontStyle.italic));
+
+        // "do" -> normalBlack + italic
+        expect(wordWidgets[1].style.color, equals(normalBlack));
+        expect(wordWidgets[1].style.fontStyle, equals(FontStyle.italic));
+
+        // "forty-two" -> still has spans because 'forty-' is italic and 'two' is upright
+        expect(wordWidgets[2].spans, isNotNull);
+        expect(wordWidgets[2].spans![0].style?.color, equals(normalBlack));
+        expect(wordWidgets[2].spans![0].style?.fontStyle, equals(FontStyle.italic));
+        expect(wordWidgets[2].spans![1].style?.color, equals(normalBlack));
+        expect(wordWidgets[2].spans![1].style?.fontStyle, isNot(FontStyle.italic));
+
+        // "lamp)." -> collapses to uniform WordWidget because both segments have identical style
+        expect(wordWidgets[3].spans, isNull);
+        expect(wordWidgets[3].style.color, equals(normalBlack));
+        expect(wordWidgets[3].style.fontStyle, isNot(FontStyle.italic));
+      },
+    );
+
+    testWidgets(
+      r'Renders verse == 0 lines with both \wj and \add accurately without ID collision',
+      (tester) async {
+        const wjRed = Color(0xFFB71C1C);
+        const normalBlack = Color(0xFF000000);
+        final lines = [
+          UsfmLine(
+            bookChapterVerse: 40005000,
+            text: r'Narration \wj Jesus \add added\add*\wj*',
+            format: ParagraphFormat.p,
+          ),
+          UsfmLine(
+            bookChapterVerse: 40005000,
+            text: r'\add Outside\add* normal',
+            format: ParagraphFormat.p,
+          ),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UsfmWidget(
+                verseLines: lines,
+                selectionController: ScriptureSelectionController(),
+                styleBuilder: (format) {
+                  return UsfmParagraphStyle.usfmDefaults(
+                    format: format,
+                    baseStyle: const TextStyle(color: normalBlack, fontSize: 16),
+                    wordsOfJesusStyle: const TextStyle(color: wjRed, fontSize: 16),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        final wordWidgets =
+            tester.widgetList<WordWidget>(find.byType(WordWidget)).toList();
+        expect(wordWidgets.every((w) => w.id == -1), isTrue);
+        expect(wordWidgets.map((w) => w.text).toList(), [
+          'Narration',
+          'Jesus',
+          'added',
+          'Outside',
+          'normal',
+        ]);
+
+        expect(wordWidgets[0].style.color, equals(normalBlack));
+        expect(wordWidgets[0].style.fontStyle, isNot(FontStyle.italic));
+
+        expect(wordWidgets[1].style.color, equals(wjRed));
+        expect(wordWidgets[1].style.fontStyle, isNot(FontStyle.italic));
+
+        expect(wordWidgets[2].style.color, equals(wjRed));
+        expect(wordWidgets[2].style.fontStyle, equals(FontStyle.italic));
+
+        expect(wordWidgets[3].style.color, equals(normalBlack));
+        expect(wordWidgets[3].style.fontStyle, equals(FontStyle.italic));
+
+        expect(wordWidgets[4].style.color, equals(normalBlack));
+        expect(wordWidgets[4].style.fontStyle, isNot(FontStyle.italic));
+      },
+    );
+
+    testWidgets(
+      r'Renders multi-line \wj and \add across \b without bleeding into headings',
+      (tester) async {
+        const wjRed = Color(0xFFB71C1C);
+        const normalBlack = Color(0xFF000000);
+        final lines = [
+          UsfmLine(
+            bookChapterVerse: 40005003,
+            text: r'\wj Blessed \add are',
+            format: ParagraphFormat.q1,
+          ),
+          UsfmLine(
+            bookChapterVerse: 40005003,
+            text: '',
+            format: ParagraphFormat.b,
+          ),
+          UsfmLine(
+            bookChapterVerse: 40005003,
+            text: r'they\add* now\wj*',
+            format: ParagraphFormat.q2,
+          ),
+          UsfmLine(
+            bookChapterVerse: 40005004,
+            text: r'\wj Open',
+            format: ParagraphFormat.q1,
+          ),
+          UsfmLine(
+            bookChapterVerse: 40005004,
+            text: 'Section Heading',
+            format: ParagraphFormat.s1,
+          ),
+          UsfmLine(
+            bookChapterVerse: 40005004,
+            text: r'closed\wj*',
+            format: ParagraphFormat.q2,
+          ),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: UsfmWidget(
+                verseLines: lines,
+                selectionController: ScriptureSelectionController(),
+                styleBuilder: (format) {
+                  return UsfmParagraphStyle.usfmDefaults(
+                    format: format,
+                    baseStyle: const TextStyle(color: normalBlack, fontSize: 16),
+                    wordsOfJesusStyle: const TextStyle(color: wjRed, fontSize: 16),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+
+        final wordWidgets =
+            tester.widgetList<WordWidget>(find.byType(WordWidget)).toList();
+
+        WordWidget byText(String text) =>
+            wordWidgets.firstWhere((w) => w.text == text);
+
+        expect(byText('Blessed').style.color, equals(wjRed));
+        expect(byText('are').style.color, equals(wjRed));
+        expect(byText('are').style.fontStyle, equals(FontStyle.italic));
+        expect(byText('they').style.color, equals(wjRed));
+        expect(byText('they').style.fontStyle, equals(FontStyle.italic));
+        expect(byText('now').style.color, equals(wjRed));
+        expect(byText('now').style.fontStyle, isNot(FontStyle.italic));
+
+        // Heading must NOT inherit open \wj
+        expect(byText('Section').style.color, equals(normalBlack));
+        expect(byText('Heading').style.color, equals(normalBlack));
+
+        // Continuing biblical line stays red
+        expect(byText('Open').style.color, equals(wjRed));
+        expect(byText('closed').style.color, equals(wjRed));
+      },
+    );
   });
 }

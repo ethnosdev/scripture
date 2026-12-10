@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:scripture/scripture.dart';
-import 'package:scripture/scripture_core.dart';
+import 'package:scripture/usfm.dart';
 
 void main() {
   runApp(const MyApp());

@@ -1,4 +1,4 @@
-import 'package:scripture/scripture_core.dart';
+import 'paragraph_format.dart';
 
 class UsfmLine {
   UsfmLine({

@@ -1,18 +1,25 @@
-import 'package:scripture/scripture_core.dart';
-
+import '../../core/models.dart';
+import 'paragraph_format.dart';
 import 'usfm_line.dart';
+import 'usfm_models.dart';
 
-/// Handles parsing USFM lines into a structured Passage model.
+class _InlineMarkerState {
+  bool inWj = false;
+  bool inAdd = false;
+}
+
+/// Handles parsing USFM lines into a structured [UsfmPassage] model.
 class UsfmParser {
-  /// Tokenizes lines into a UsfmPassage.
+  /// Tokenizes lines into a [UsfmPassage].
   static UsfmPassage parse(
     List<UsfmLine> verseLines, {
     bool showHeadings = true,
   }) {
-    UsfmPassage passage = UsfmPassage([]);
+    final passage = UsfmPassage([]);
     int currentVerseNum = -1;
     int lastEmittedVerseNum = -1;
     int currentWordOffset = 0;
+    final inlineState = _InlineMarkerState();
 
     for (final line in verseLines) {
       switch (line.format) {
@@ -37,11 +44,9 @@ class UsfmParser {
             passage.append([VerseNumber(line.verse.toString())], line.format);
             lastEmittedVerseNum = line.verse;
           }
-          final wjIds = <int>{};
-          final words =
-              getWords(line, currentWordOffset, wordsOfJesusIds: wjIds);
+          final words = _getWords(line, currentWordOffset, inlineState);
           currentWordOffset += words.whereType<Word>().length;
-          passage.append(words, line.format, wordsOfJesusIds: wjIds);
+          passage.append(words, line.format);
         case ParagraphFormat.q1:
         case ParagraphFormat.q2:
         case ParagraphFormat.li1:
@@ -56,22 +61,18 @@ class UsfmParser {
             passage.append([VerseNumber(line.verse.toString())], line.format);
             lastEmittedVerseNum = line.verse;
           }
-          final wjIds = <int>{};
-          final words =
-              getWords(line, currentWordOffset, wordsOfJesusIds: wjIds);
+          final words = _getWords(line, currentWordOffset, inlineState);
           currentWordOffset += words.whereType<Word>().length;
-          passage.append(words, line.format, wordsOfJesusIds: wjIds);
+          passage.append(words, line.format);
           passage.commit();
         case ParagraphFormat.d:
           if (line.verse != currentVerseNum) {
             currentVerseNum = line.verse;
             currentWordOffset = 0;
           }
-          final wjIds = <int>{};
-          final words =
-              getWords(line, currentWordOffset, wordsOfJesusIds: wjIds);
+          final words = _getWords(line, currentWordOffset, inlineState);
           currentWordOffset += words.whereType<Word>().length;
-          passage.commit(words, line.format, wjIds);
+          passage.commit(words, line.format);
         case ParagraphFormat.s1:
         case ParagraphFormat.s2:
         case ParagraphFormat.ms:
@@ -84,7 +85,9 @@ class UsfmParser {
             passage.commit();
             continue;
           }
-          final words = getWords(line, 0);
+          // Headings use an isolated marker state so unclosed biblical spans
+          // never bleed across section headers (and vice versa).
+          final words = _getWords(line, 0, _InlineMarkerState());
           passage.commit(words, line.format);
       }
     }
@@ -105,6 +108,20 @@ class UsfmParser {
     int startOffset, {
     Set<int>? wordsOfJesusIds,
   }) {
+    return _getWords(
+      line,
+      startOffset,
+      _InlineMarkerState(),
+      wordsOfJesusIds: wordsOfJesusIds,
+    );
+  }
+
+  static List<ParagraphElement> _getWords(
+    UsfmLine line,
+    int startOffset,
+    _InlineMarkerState state, {
+    Set<int>? wordsOfJesusIds,
+  }) {
     final text = line.text;
     final id = line.bookChapterVerse;
     final list = <ParagraphElement>[];
@@ -113,40 +130,42 @@ class UsfmParser {
 
     final matches = _outerTokenizer.allMatches(text);
 
-    bool inWj = false;
-    bool inAdd = false;
-
     for (final match in matches) {
       final fullMatch = match.group(0)!;
       if (match.group(1) != null) {
         final cleanText = _extractUsfmFootnoteText(fullMatch);
         if (cleanText.isNotEmpty) list.add(Footnote(cleanText));
       } else if (match.group(3) != null) {
-        final segments = <WordSegment>[];
-        bool hasWjText = false;
+        final segments = <UsfmWordSegment>[];
 
         for (final part in _chunkScanner.allMatches(fullMatch)) {
           if (part.group(1) != null) {
-            inWj = false;
+            state.inWj = false;
           } else if (part.group(2) != null) {
-            inWj = true;
+            state.inWj = true;
           } else if (part.group(3) != null) {
-            inAdd = false;
+            state.inAdd = false;
           } else if (part.group(4) != null) {
-            inAdd = true;
+            state.inAdd = true;
           } else if (part.group(5) != null) {
             final run = part.group(5)!;
             if (run.isEmpty) continue;
-            if (inWj) {
-              hasWjText = true;
-            }
-            if (segments.isNotEmpty && segments.last.isAdded == inAdd) {
-              segments.last = WordSegment(
+            if (segments.isNotEmpty &&
+                segments.last.isAdded == state.inAdd &&
+                segments.last.isWordsOfJesus == state.inWj) {
+              segments.last = UsfmWordSegment(
                 text: '${segments.last.text}$run',
-                isAdded: inAdd,
+                isAdded: state.inAdd,
+                isWordsOfJesus: state.inWj,
               );
             } else {
-              segments.add(WordSegment(text: run, isAdded: inAdd));
+              segments.add(
+                UsfmWordSegment(
+                  text: run,
+                  isAdded: state.inAdd,
+                  isWordsOfJesus: state.inWj,
+                ),
+              );
             }
           }
         }
@@ -154,24 +173,27 @@ class UsfmParser {
         if (segments.isEmpty) continue;
 
         final currentId = isBiblicalVerse ? wordId++ : -1;
+        final hasWjText = segments.any((s) => s.isWordsOfJesus);
         if (hasWjText && currentId != -1) {
           wordsOfJesusIds?.add(currentId);
         }
+
         if (segments.length == 1) {
+          final only = segments.first;
           list.add(
-            Word(
-              text: segments.first.text,
+            UsfmWord(
+              text: only.text,
               id: currentId,
-              isAdded: segments.first.isAdded,
+              isAdded: only.isAdded,
+              isWordsOfJesus: only.isWordsOfJesus,
             ),
           );
         } else {
           list.add(
-            Word(
+            UsfmWord(
               text: segments.map((s) => s.text).join(),
               id: currentId,
-              isAdded: false,
-              segments: segments,
+              segments: List.unmodifiable(segments),
             ),
           );
         }
@@ -194,7 +216,7 @@ class UsfmParser {
       (m) => '\\fqa ${m[1]!.trim()}\\fqa* ',
     );
 
-    // Strip other tags (like \ft, \ref, \ref*) but preserve \fqa and \fqa*
+    // Strip other tags (like \ft, \ref, \ref*, \add, \add*) but preserve \fqa and \fqa*
     content = content.replaceAll(RegExp(r'\\(?!fqa\*?)[a-z0-9]+\*?'), '');
 
     // Normalize whitespace around punctuation

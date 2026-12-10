@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:scripture/scripture.dart';
-import 'package:scripture/scripture_core.dart';
+import 'package:scripture/usfm_core.dart';
+
+import 'usfm_paragraph_style.dart';
 
 typedef FootnoteTapCallback = void Function(String footnoteText);
 typedef AmbiguousTapCallback = void Function({
@@ -96,11 +98,10 @@ class _UsfmWidgetState extends State<UsfmWidget> {
       for (int i = 0; i < elements.length; i++) {
         final current = elements[i];
         if (current is Word) {
-          // don't cache heading words
-          if (isBiblical) {
+          if (isBiblical && current.id >= 0) {
             wordTextCache[current.id] = current.text;
           }
-          if (i + 1 < elements.length) {
+          if (current.id >= 0 && i + 1 < elements.length) {
             final next = elements[i + 1];
             if (next is Footnote) {
               _wordFootnoteMap[current.id] = next.text;
@@ -108,7 +109,10 @@ class _UsfmWidgetState extends State<UsfmWidget> {
               while (j < elements.length &&
                   elements[j] is Word &&
                   isPunctuation((elements[j] as Word).text)) {
-                _wordFootnoteMap[(elements[j] as Word).id] = next.text;
+                final punct = elements[j] as Word;
+                if (punct.id >= 0) {
+                  _wordFootnoteMap[punct.id] = next.text;
+                }
                 j++;
               }
             }
@@ -255,12 +259,14 @@ class _UsfmWidgetState extends State<UsfmWidget> {
     final wjStyle = pStyle.wordsOfJesusStyle;
     final addedStyle = pStyle.addedWordStyle;
     final verseStyle = pStyle.verseNumberStyle;
-    TextStyle baseWordStyle(Word word) =>
-        (paragraph.wordsOfJesusIds.contains(word.id) && wjStyle != null)
-            ? wjStyle
-            : style;
-
-    TextStyle resolveAddedStyle(TextStyle base) {
+    TextStyle resolveRunStyle({
+      required bool isWordsOfJesus,
+      required bool isAdded,
+    }) {
+      final base = (isWordsOfJesus && wjStyle != null)
+          ? style.merge(wjStyle)
+          : style;
+      if (!isAdded) return base;
       if (addedStyle != null) return base.merge(addedStyle);
       // Reverse italics inside already-italic paragraphs (e.g., \d titles)
       final toggled = base.fontStyle == FontStyle.italic
@@ -270,17 +276,43 @@ class _UsfmWidgetState extends State<UsfmWidget> {
     }
 
     Widget buildWordWidget(Word word, VoidCallback? onTap) {
-      final base = baseWordStyle(word);
-      final segments = word.segments;
-      if (segments != null) {
-        final added = resolveAddedStyle(base);
+      if (word is! UsfmWord) {
         return WordWidget(
           text: word.text,
           id: word.id,
-          style: base,
+          style: style,
+          onTap: onTap,
+        );
+      }
+      final segments = word.segments;
+      if (segments != null) {
+        final resolvedStyles = [
+          for (final seg in segments)
+            resolveRunStyle(
+              isWordsOfJesus: seg.isWordsOfJesus,
+              isAdded: seg.isAdded,
+            ),
+        ];
+        final firstStyle = resolvedStyles.first;
+        final allSameStyle = resolvedStyles.every((s) => s == firstStyle);
+        if (allSameStyle) {
+          return WordWidget(
+            text: word.text,
+            id: word.id,
+            style: firstStyle,
+            onTap: onTap,
+          );
+        }
+        return WordWidget(
+          text: word.text,
+          id: word.id,
+          style: style,
           spans: [
-            for (final seg in segments)
-              TextSpan(text: seg.text, style: seg.isAdded ? added : base),
+            for (int s = 0; s < segments.length; s++)
+              TextSpan(
+                text: segments[s].text,
+                style: resolvedStyles[s],
+              ),
           ],
           onTap: onTap,
         );
@@ -288,7 +320,10 @@ class _UsfmWidgetState extends State<UsfmWidget> {
       return WordWidget(
         text: word.text,
         id: word.id,
-        style: word.isAdded ? resolveAddedStyle(base) : base,
+        style: resolveRunStyle(
+          isWordsOfJesus: word.isWordsOfJesus,
+          isAdded: word.isAdded,
+        ),
         onTap: onTap,
       );
     }

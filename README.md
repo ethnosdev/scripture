@@ -32,7 +32,7 @@ If you are building a Bible app or working with USFM data, the `UsfmWidget` is y
 ```dart
 import 'package:flutter/material.dart';
 import 'package:scripture/scripture.dart';
-import 'package:scripture/scripture_core.dart';
+import 'package:scripture/usfm.dart';
 
 class BiblePage extends StatefulWidget {
   const BiblePage({super.key});
@@ -160,27 +160,28 @@ PassageWidget(
 
 ## Architecture
 
-The package is designed with a modular architecture, separating data definitions from rendering logic. This allows you to use the core data models in non-Flutter environments (like CLI tools or server-side scripts).
+The package is organized into 4 strictly layered barrels with a one-way dependency DAG, separating general text rendering from USFM parsing and allowing pure-Dart usage in non-Flutter environments (like CLI tools or database builders):
 
-### 1. Scripture Core (`scripture_core.dart`)
+### 1. Scripture Core (`scripture_core.dart` / `src/core`)
 
-- **Pure Dart:** This library has **no dependency on Flutter**.
-- **Use Case:** Ideal for building database creator tools, CLI parsers, or server-side applications.
-- **Function:** It contains the fundamental data models and enums (like `ParagraphFormat` and `HighlightRange`). You can use this to parse raw text/USFM files and populate your database without needing to spin up a Flutter environment.
+- **Pure Dart, USFM-free:** No dependency on Flutter or USFM concepts.
+- **Function:** Minimal text-layout models (`Word`, `VerseNumber`, `Footnote`, `ParagraphElement`, `PassageElement`) and `isPunctuation`.
 
-### 2. Layout Engine (`src/flutter`)
+### 2. General Layout Engine (`scripture.dart` / `src/flutter`)
 
-- **Flutter Rendering:** A text rendering engine extending `RenderBox`.
-- **Data Agnostic:** This layer knows nothing about "Bibles." It only understands words, spaces, and indentations.
-- **State Management:** `ScriptureSelectionController` lives here, managing selections by ID and notifying the render tree to repaint when necessary.
+- **Flutter Rendering, USFM-free:** A general text rendering and selection engine extending `RenderBox` (`PassageWidget`, `ParagraphWidget`, `WordWidget`, `TextAtomWidget`, `SelectableScripture`, `ScriptureSelectionController`, `HighlightRange`, `NoteMarker`).
+- **Data Agnostic:** Knows nothing about Bibles or USFM; rich sub-word formatting uses standard Flutter `TextSpan` primitives via `WordWidget.spans`.
 
-### 3. USFM Integration (`src/flutter/usfm`)
+### 3. USFM Core (`usfm_core.dart` / `src/usfm/core`)
 
-- **The Bridge:** Connects the **Scripture Core** data models to the **Layout Engine**.
-- **Function:**
-    - `UsfmParser`: Converts your data (e.g., `UsfmLine`) into the widget tree.
-    - `UsfmWidget`: The high-level widget that developers use.
-    - `UsfmParagraphStyle`: Maps the Core `ParagraphFormat` tags (e.g., `q1`, `p`, `d`) to specific visual styles (fonts, indents, alignment) used by the Layout Engine.
+- **Pure Dart USFM:** No dependency on Flutter (`dart:ui` or `package:flutter`).
+- **Use Case:** Ideal for CLI parsers, server-side scripts, and database builders.
+- **Function:** Contains `ParagraphFormat`, `UsfmLine`, `UsfmWord`, `UsfmWordSegment`, `UsfmParagraph`, `UsfmPassage`, and `UsfmParser`.
+
+### 4. USFM Flutter Bridge (`usfm.dart` / `src/usfm/flutter`)
+
+- **The Bridge:** Connects `usfm_core.dart` to the general `scripture.dart` layout engine.
+- **Function:** `UsfmWidget`, `UsfmParagraphStyle`, and `ScriptureLogic`.
 
 ## Selection Logic
 
