@@ -2,10 +2,39 @@ import 'paragraph_format.dart';
 
 class ParagraphElement {}
 
+class WordSegment {
+  final String text;
+  final bool isAdded;
+
+  const WordSegment({
+    required this.text,
+    this.isAdded = false,
+  });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is WordSegment &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          isAdded == other.isAdded;
+
+  @override
+  int get hashCode => Object.hash(text, isAdded);
+}
+
 class Word extends ParagraphElement {
   final String text;
   final int id;
-  Word({required this.text, required this.id});
+  final bool isAdded;
+  final List<WordSegment>? segments;
+
+  Word({
+    required this.text,
+    required this.id,
+    this.isAdded = false,
+    this.segments,
+  });
 }
 
 class VerseNumber extends ParagraphElement {

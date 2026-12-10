@@ -1,3 +1,9 @@
+## 0.17.0 - 2026-12-09
+
+- Support USFM `\add ... \add*` translator-added words with `Word.isAdded` and `WordSegment` sub-word runs (preserving `BBCCCVVVWWW` word IDs, punctuation spacing, and selection text).
+- Add `addedWordStyle` to `UsfmParagraphStyle`, `usfmDefaults`, and `copyWith`, including composition inside `\wj` spans and reverse italics inside already-italic `\d` paragraphs.
+- Add `spans` support to `WordWidget` and `RenderWord`.
+
 ## 0.16.0 - 2026-11-16
 
 - Migrate to material_ui package.

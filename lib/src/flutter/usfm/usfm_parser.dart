@@ -92,6 +92,14 @@ class UsfmParser {
     return passage;
   }
 
+  static final _outerTokenizer = RegExp(
+    r'(\\f.+?\\f\*)|(\s+)|((?:\\(?:wj|add)(?:\*|(?![*a-zA-Z])\s?)|(?!\\f(?![a-zA-Z]))[^\s])+)',
+  );
+
+  static final _chunkScanner = RegExp(
+    r'(\\wj\*)|(\\wj(?![*a-zA-Z])\s?)|(\\add\*)|(\\add(?![*a-zA-Z])\s?)|([^\\]+|\\)',
+  );
+
   static List<ParagraphElement> getWords(
     UsfmLine line,
     int startOffset, {
@@ -103,28 +111,70 @@ class UsfmParser {
     final bool isBiblicalVerse = line.format.isBiblicalText && line.verse > 0;
     int wordId = isBiblicalVerse ? (id * 1000) + startOffset : -1;
 
-    final tokenizer = RegExp(
-      r'(\\f.+?\\f\*)|(\\wj\*)|(\\wj(?![*a-zA-Z]))|(\s+)|([^\s\\]+)',
-    );
-    final matches = tokenizer.allMatches(text);
+    final matches = _outerTokenizer.allMatches(text);
 
     bool inWj = false;
+    bool inAdd = false;
 
     for (final match in matches) {
       final fullMatch = match.group(0)!;
       if (match.group(1) != null) {
         final cleanText = _extractUsfmFootnoteText(fullMatch);
         if (cleanText.isNotEmpty) list.add(Footnote(cleanText));
-      } else if (match.group(2) != null) {
-        inWj = false;
       } else if (match.group(3) != null) {
-        inWj = true;
-      } else if (match.group(5) != null) {
+        final segments = <WordSegment>[];
+        bool hasWjText = false;
+
+        for (final part in _chunkScanner.allMatches(fullMatch)) {
+          if (part.group(1) != null) {
+            inWj = false;
+          } else if (part.group(2) != null) {
+            inWj = true;
+          } else if (part.group(3) != null) {
+            inAdd = false;
+          } else if (part.group(4) != null) {
+            inAdd = true;
+          } else if (part.group(5) != null) {
+            final run = part.group(5)!;
+            if (run.isEmpty) continue;
+            if (inWj) {
+              hasWjText = true;
+            }
+            if (segments.isNotEmpty && segments.last.isAdded == inAdd) {
+              segments.last = WordSegment(
+                text: '${segments.last.text}$run',
+                isAdded: inAdd,
+              );
+            } else {
+              segments.add(WordSegment(text: run, isAdded: inAdd));
+            }
+          }
+        }
+
+        if (segments.isEmpty) continue;
+
         final currentId = isBiblicalVerse ? wordId++ : -1;
-        if (inWj && currentId != -1) {
+        if (hasWjText && currentId != -1) {
           wordsOfJesusIds?.add(currentId);
         }
-        list.add(Word(text: fullMatch, id: currentId));
+        if (segments.length == 1) {
+          list.add(
+            Word(
+              text: segments.first.text,
+              id: currentId,
+              isAdded: segments.first.isAdded,
+            ),
+          );
+        } else {
+          list.add(
+            Word(
+              text: segments.map((s) => s.text).join(),
+              id: currentId,
+              isAdded: false,
+              segments: segments,
+            ),
+          );
+        }
       }
     }
     return list;

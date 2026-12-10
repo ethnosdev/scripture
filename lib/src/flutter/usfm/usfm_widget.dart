@@ -253,11 +253,45 @@ class _UsfmWidgetState extends State<UsfmWidget> {
     // Use styles from the object
     final style = pStyle.textStyle;
     final wjStyle = pStyle.wordsOfJesusStyle;
+    final addedStyle = pStyle.addedWordStyle;
     final verseStyle = pStyle.verseNumberStyle;
-    TextStyle wordStyle(Word word) =>
+    TextStyle baseWordStyle(Word word) =>
         (paragraph.wordsOfJesusIds.contains(word.id) && wjStyle != null)
             ? wjStyle
             : style;
+
+    TextStyle resolveAddedStyle(TextStyle base) {
+      if (addedStyle != null) return base.merge(addedStyle);
+      // Reverse italics inside already-italic paragraphs (e.g., \d titles)
+      final toggled = base.fontStyle == FontStyle.italic
+          ? FontStyle.normal
+          : FontStyle.italic;
+      return base.copyWith(fontStyle: toggled);
+    }
+
+    Widget buildWordWidget(Word word, VoidCallback? onTap) {
+      final base = baseWordStyle(word);
+      final segments = word.segments;
+      if (segments != null) {
+        final added = resolveAddedStyle(base);
+        return WordWidget(
+          text: word.text,
+          id: word.id,
+          style: base,
+          spans: [
+            for (final seg in segments)
+              TextSpan(text: seg.text, style: seg.isAdded ? added : base),
+          ],
+          onTap: onTap,
+        );
+      }
+      return WordWidget(
+        text: word.text,
+        id: word.id,
+        style: word.isAdded ? resolveAddedStyle(base) : base,
+        onTap: onTap,
+      );
+    }
     final double spaceWidth = (style.fontSize ?? 14.0) * 0.28;
     final noteMap = {for (final m in widget.noteMarkers) m.wordId: m};
     final noteMarkerStyle = widget.noteMarkerStyle ??
@@ -328,14 +362,7 @@ class _UsfmWidgetState extends State<UsfmWidget> {
             ),
           );
         }
-        atomChildren.add(
-          WordWidget(
-            text: next.text,
-            id: next.id,
-            style: wordStyle(next),
-            onTap: tapCallback,
-          ),
-        );
+        atomChildren.add(buildWordWidget(next, tapCallback));
 
         if (footnote != null) {
           final footnoteStyle =
@@ -355,14 +382,7 @@ class _UsfmWidgetState extends State<UsfmWidget> {
               elements[i + 2] is Word &&
               isPunctuation((elements[i + 2] as Word).text)) {
             final punct = elements[i + 2] as Word;
-            atomChildren.add(
-              WordWidget(
-                text: punct.text,
-                id: punct.id,
-                style: wordStyle(punct),
-                onTap: tapCallback,
-              ),
-            );
+            atomChildren.add(buildWordWidget(punct, tapCallback));
             i++;
           }
         }
@@ -396,12 +416,7 @@ class _UsfmWidgetState extends State<UsfmWidget> {
           noteId: noteId,
         );
         final atomChildren = <Widget>[
-          WordWidget(
-            text: current.text,
-            id: current.id,
-            style: wordStyle(current),
-            onTap: tapCallback,
-          ),
+          buildWordWidget(current, tapCallback),
           FootnoteWidget(
             marker: '*',
             text: next.text,
@@ -415,14 +430,7 @@ class _UsfmWidgetState extends State<UsfmWidget> {
             elements[i + 1] is Word &&
             isPunctuation((elements[i + 1] as Word).text)) {
           final punct = elements[i + 1] as Word;
-          atomChildren.add(
-            WordWidget(
-              text: punct.text,
-              id: punct.id,
-              style: wordStyle(punct),
-              onTap: tapCallback,
-            ),
-          );
+          atomChildren.add(buildWordWidget(punct, tapCallback));
           i++;
         }
 
@@ -447,12 +455,7 @@ class _UsfmWidgetState extends State<UsfmWidget> {
           noteId: noteId,
         );
         final atomChildren = <Widget>[
-          WordWidget(
-            text: current.text,
-            id: current.id,
-            style: wordStyle(current),
-            onTap: tapCallback,
-          ),
+          buildWordWidget(current, tapCallback),
         ];
         if (noteId != null) {
           final note = noteMap[current.id]!;
@@ -488,14 +491,7 @@ class _UsfmWidgetState extends State<UsfmWidget> {
             elements[i + 1] is Word &&
             isPunctuation((elements[i + 1] as Word).text)) {
           final punct = elements[i + 1] as Word;
-          atomChildren.add(
-            WordWidget(
-              text: punct.text,
-              id: punct.id,
-              style: wordStyle(punct),
-              onTap: tapCallback,
-            ),
-          );
+          atomChildren.add(buildWordWidget(punct, tapCallback));
           i++;
         }
         atom = TextAtomWidget(children: atomChildren);

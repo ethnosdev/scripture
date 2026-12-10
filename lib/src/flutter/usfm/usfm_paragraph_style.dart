@@ -5,6 +5,13 @@ class UsfmParagraphStyle {
   final TextStyle textStyle;
   final TextStyle verseNumberStyle;
   final TextStyle? wordsOfJesusStyle;
+
+  /// Optional style merged onto added (`\add`) words and segments.
+  ///
+  /// Leave `color` unset if added words nested inside `\wj` should inherit
+  /// [wordsOfJesusStyle]'s color. When `null`, added words toggle between
+  /// `FontStyle.italic` and `FontStyle.normal`.
+  final TextStyle? addedWordStyle;
   final TextAlign textAlign;
   final double firstLineIndent;
   final double subsequentLinesIndent;
@@ -14,6 +21,7 @@ class UsfmParagraphStyle {
     required this.textStyle,
     TextStyle? verseNumberStyle,
     this.wordsOfJesusStyle,
+    this.addedWordStyle,
     this.textAlign = TextAlign.start,
     this.firstLineIndent = 0.0,
     this.subsequentLinesIndent = 0.0,
@@ -27,6 +35,7 @@ class UsfmParagraphStyle {
     required ParagraphFormat format,
     required TextStyle baseStyle,
     TextStyle? wordsOfJesusStyle,
+    TextStyle? addedWordStyle,
   }) {
     // 1. Derive Font Styles
     TextStyle style = baseStyle;
@@ -134,6 +143,7 @@ class UsfmParagraphStyle {
       textStyle: style,
       verseNumberStyle: verseStyle,
       wordsOfJesusStyle: wordsOfJesusStyle,
+      addedWordStyle: addedWordStyle,
       textAlign: align,
       firstLineIndent: indent1,
       subsequentLinesIndent: indent2,
@@ -145,6 +155,7 @@ class UsfmParagraphStyle {
     TextStyle? textStyle,
     TextStyle? verseNumberStyle,
     TextStyle? wordsOfJesusStyle,
+    TextStyle? addedWordStyle,
     TextAlign? textAlign,
     double? firstLineIndent,
     double? subsequentLinesIndent,
@@ -154,6 +165,7 @@ class UsfmParagraphStyle {
       textStyle: textStyle ?? this.textStyle,
       verseNumberStyle: verseNumberStyle ?? this.verseNumberStyle,
       wordsOfJesusStyle: wordsOfJesusStyle ?? this.wordsOfJesusStyle,
+      addedWordStyle: addedWordStyle ?? this.addedWordStyle,
       textAlign: textAlign ?? this.textAlign,
       firstLineIndent: firstLineIndent ?? this.firstLineIndent,
       subsequentLinesIndent:
